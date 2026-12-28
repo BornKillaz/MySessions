@@ -1,0 +1,19 @@
+{
+  "name": "iceburn/mysessions",
+  "description": "Encrypted, locking MySQL and MariaDB session handler for PHP 8",
+  "type": "library",
+  "license": "GPL-3.0-or-later",
+  "authors": [{"name": "João Romão", "role": "Developer"}],
+  "keywords": ["sessions", "mysql", "mariadb", "pdo", "sodium"],
+  "require": {
+    "php": "^8.0",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*",
+    "ext-session": "*",
+    "ext-sodium": "*"
+  },
+  "autoload": {"classmap": ["mysessions.class.php"]},
+  "scripts": {
+    "test": ["@php tests/run.php", "@php tests/http.php"]
+  }
+}

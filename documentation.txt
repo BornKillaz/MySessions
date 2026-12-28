@@ -1,0 +1,91 @@
+MySessions 2.0.0
+MySQL and MariaDB session storage for PHP 8
+João Romão (IceBurn) | GPL-3.0-or-later | 2008, 2026
+
+PUBLIC API
+
+require_once __DIR__ . '/mysessions.class.php';
+
+new MySessions(
+    PDO $pdo,
+    string $key,
+    string $table = 'mysessions_v2',
+    string $name = '__Host-MySessions',
+    int $idleTimeout = 1800,
+    int $absoluteTimeout = 28800,
+    string $sameSite = 'Lax',
+    int $lockTimeout = 5,
+    int $maxBytes = 1048576
+)
+
+Use one dedicated, non-persistent PDO MySQL connection per request.
+Autocommit must be enabled. Use the writable database, never a read replica.
+The constructor sets exception mode, native prepares, natural column names
+and the per-connection innodb_lock_wait_timeout.
+
+key               32 random bytes encoded as 64 hexadecimal characters.
+table             One unqualified SQL identifier, up to 64 characters.
+                  First character must be an ASCII letter or underscore.
+                  Remaining characters may also include digits.
+name              __Host- followed by an ASCII letter and up to 55 letters,
+                  digits, underscores or hyphens. Pick one per application.
+idleTimeout       Seconds of inactivity, at least 1.
+absoluteTimeout   At least idleTimeout, at most 31536000 seconds.
+sameSite          Lax or Strict. Cookies always use Secure, HttpOnly, Path=/
+                  and omit Domain. HTTPS is required.
+lockTimeout       1 to 60 seconds. Limits InnoDB row lock waits.
+maxBytes          128 to 8388608 bytes of serialized data before encryption.
+                  Allow for max_allowed_packet, PHP memory and overhead.
+
+MySessions::VERSION
+    Release identifier.
+
+MySessions::generateKey(): string
+    Generate once at setup. Never store the result in the database or code.
+
+create_table(): bool
+    Create the InnoDB schema if missing. Installation only. Returns true on
+    success. Performs no conversion of existing tables.
+
+session_start(): bool
+    Configure and start a session before output. Returns true on success.
+    A missing or expired ID gets a fresh, anonymous session. Failure to
+    authenticate stored data stops the request with an exception.
+
+regenerate(int|bool $force = true): bool
+    Revoke the old ID, issue a new one and preserve data and absolute age.
+    The legacy argument is accepted. Every explicit call rotates the ID.
+    Commit before responding. An abort cannot restore a revoked ID.
+
+commit(): void
+    Save, verify persistence and release the row lock. Do not mutate
+    $_SESSION afterwards. This method detects a failed save even when PHP
+    reports that session_write_close() completed.
+
+abort(): void
+    Discard uncommitted changes, release the lock and clear $_SESSION.
+
+destroy(?string $id = null): bool
+    End the active session, clear its memory and expire the browser cookie.
+    The optional ID must match the current session. Call before output.
+
+collectGarbage(int $limit = 1000): int
+    Outside an active session, delete expired rows in one
+    batch of 1 to 10000 rows. Returns the number removed. Automatic request GC is disabled.
+    Native session_gc() during a session uses a batch of up to 1000 rows
+    and participates in any active session transaction.
+
+ERRORS
+
+InvalidArgumentException    Invalid options or attempt to log out another ID.
+LogicException              Wrong lifecycle or connection ownership.
+LengthException             Serialized state exceeds maxBytes.
+RuntimeException            Failed storage authentication, expiry, failed
+                            session startup, cookie or persistence failure.
+PDOException                Database operations may throw driver errors.
+
+Catch Throwable at the request boundary. Never expose exception traces or
+session data. MySessionsHandler is internal. Application code should use
+the MySessions methods above, including the rotation and logout wrappers.
+
+See README.md for deployment, migration, the security model and references.
